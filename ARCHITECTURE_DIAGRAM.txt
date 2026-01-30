@@ -1,0 +1,135 @@
+================================================================================
+                    REAL-TIME MARKET DATA PLATFORM
+                         Architecture Diagram
+================================================================================
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           FRONTEND (React + Vite)                          │
+│                                                                             │
+│  ┌──────────────┐                    ┌──────────────┐                    │
+│  │ AssetForm    │                    │ AssetList    │                    │
+│  │              │                    │              │                    │
+│  │ - Add assets │                    │ - Display    │                    │
+│  │ - Validation │                    │   prices     │                    │
+│  └──────┬───────┘                    └──────┬───────┘                    │
+│         │                                    │                             │
+│         └──────────────┬─────────────────────┘                             │
+│                        │                                                     │
+│              ┌─────────▼─────────┐                                          │
+│              │    App.tsx        │                                          │
+│              │                   │                                          │
+│              │ - REST API calls  │                                          │
+│              │ - WebSocket client│                                          │
+│              │ - State management│                                          │
+│              └─────────┬─────────┘                                          │
+└────────────────────────┼─────────────────────────────────────────────────────┘
+                         │
+                         │ HTTP/REST              WebSocket (ws://)
+                         │
+                         │
+┌────────────────────────▼─────────────────────────────────────────────────────┐
+│                    BACKEND (Express + Node.js + TypeScript)                  │
+│                                                                              │
+│  ┌────────────────────────────────────────────────────────────────────────┐ │
+│  │                         Express Application                            │ │
+│  │                                                                         │ │
+│  │  ┌──────────────────┐              ┌──────────────────────────────┐   │ │
+│  │  │   REST Routes    │              │    WebSocket Server           │   │ │
+│  │  │   /api/assets    │              │    /ws                       │   │ │
+│  │  │                  │              │                              │   │ │
+│  │  │ - GET    /       │              │ - Client connections         │   │ │
+│  │  │ - GET    /:id    │              │ - Message broadcasting       │   │ │
+│  │  │ - POST   /       │              │ - Connection management      │   │ │
+│  │  │ - DELETE /:id    │              │                              │   │ │
+│  │  └──────────┬───────┘              └───────────┬──────────────────┘   │ │
+│  │             │                                    │                      │ │
+│  │  ┌──────────▼───────┐              ┌───────────▼──────────────────┐ │ │
+│  │  │   Controllers    │              │   WebSocket Handler            │ │ │
+│  │  │                  │              │                                │ │ │
+│  │  │ - Request        │              │ - Client set management       │ │ │
+│  │  │   validation     │              │ - Price update broadcasting   │ │ │
+│  │  │ - Error handling │              │ - Connection lifecycle        │ │ │
+│  │  │ - Response       │              │                                │ │ │
+│  │  │   formatting     │              │                                │ │ │
+│  │  └──────────┬───────┘              └────────────────────────────────┘ │ │
+│  └─────────────┼──────────────────────────────────────────────────────────┘ │
+│                │                                                             │
+│  ┌─────────────▼─────────────────────────────────────────────────────────┐ │
+│  │                      Services Layer                                   │ │
+│  │                                                                         │ │
+│  │  ┌──────────────────────┐    ┌──────────────────────────────────────┐ │ │
+│  │  │   AssetService       │    │   DataIngestionService               │ │ │
+│  │  │                      │    │                                      │ │ │
+│  │  │ - CRUD operations    │    │ - Continuous price generation        │ │ │
+│  │  │ - Latest price       │    │ - Runs independently (setInterval)   │ │ │
+│  │  │   aggregation        │    │ - Persists to database               │ │ │
+│  │  │ - Business logic     │    │ - Notifies WebSocket subscribers     │ │ │
+│  │  └──────────┬───────────┘    └───────────┬──────────────────────────┘ │ │
+│  └─────────────┼────────────────────────────┼────────────────────────────┘ │
+│                │                            │                              │
+│  ┌─────────────▼────────────────────────────▼────────────────────────────┐ │
+│  │                  Data Access Layer (Repositories)                     │ │
+│  │                                                                         │ │
+│  │  ┌──────────────────────┐    ┌──────────────────────────────────────┐ │ │
+│  │  │  AssetRepository     │    │  PriceRepository                      │ │ │
+│  │  │                      │    │                                      │ │ │
+│  │  │ - findAll()          │    │ - create()                           │ │ │
+│  │  │ - findById()         │    │ - getLatestPrice()                   │ │ │
+│  │  │ - findBySymbol()     │    │ - getLatestPricesForAssets()          │ │ │
+│  │  │ - create()           │    │ - getPriceHistory()                   │ │ │
+│  │  │ - delete()           │    │                                      │ │ │
+│  │  └──────────┬───────────┘    └───────────┬──────────────────────────┘ │ │
+│  └─────────────┼────────────────────────────┼────────────────────────────┘ │
+└────────────────┼────────────────────────────┼──────────────────────────────┘
+                 │                            │
+                 │ SQL Queries                 │ SQL Queries
+                 │                            │
+┌────────────────▼────────────────────────────▼──────────────────────────────┐
+│                      PostgreSQL Database                                    │
+│                                                                              │
+│  ┌──────────────────────────┐    ┌──────────────────────────────────────┐ │
+│  │   tracked_assets          │    │   price_data                         │ │
+│  │                          │    │                                      │ │
+│  │ - id (PK)                │    │ - id (PK)                            │ │
+│  │ - symbol (UNIQUE)        │    │ - asset_id (FK → tracked_assets)    │ │
+│  │ - name                   │    │ - price (DECIMAL)                    │ │
+│  │ - created_at             │    │ - timestamp                           │ │
+│  │ - updated_at             │    │ - created_at                         │ │
+│  └──────────────────────────┘    │                                      │ │
+│                                   │ Indexes:                              │ │
+│                                   │ - idx_price_data_asset_id            │ │
+│                                   │ - idx_price_data_timestamp            │ │
+│                                   │ - idx_price_data_asset_timestamp      │ │
+│                                   │ - idx_price_data_latest               │ │
+│                                   └──────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────────────┘
+
+================================================================================
+                            DATA FLOW
+================================================================================
+
+1. DATA INGESTION FLOW:
+   DataIngestionService → PriceRepository → PostgreSQL (price_data)
+
+2. REAL-TIME DELIVERY FLOW:
+   DataIngestionService → WebSocket Handler → Frontend Clients
+
+3. API READ FLOW:
+   Frontend → REST Routes → Controllers → AssetService → Repositories → PostgreSQL
+
+4. API WRITE FLOW:
+   Frontend → REST Routes → Controllers → AssetService → Repositories → PostgreSQL
+
+================================================================================
+                         KEY CHARACTERISTICS
+================================================================================
+
+✓ Stateless backend (scalable horizontally)
+✓ Clear separation of concerns (layered architecture)
+✓ Centralized data store (PostgreSQL as single source of truth)
+✓ Real-time updates (WebSocket, no polling)
+✓ Independent data ingestion (runs separately from API)
+✓ Type-safe (TypeScript throughout)
+✓ Containerized (Docker Compose)
+
+================================================================================
